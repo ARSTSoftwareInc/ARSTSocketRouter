@@ -25,9 +25,9 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.2", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
+        static string ver = "0.2.3_pre", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
         public static int port = 0, aliveTimeSeconds = 0;
-        static bool isNoBoot = false;
+        static bool isNoBoot = false, sshModeEnabled = true;
 
         static void Main(string[] args)
         {
@@ -142,16 +142,17 @@ namespace protocolServer
                 {
                     ARSTLog.info("System initializing...");
                     ARSTLog.info("Attaching config...");
-                    port = Convert.ToInt32(config1.read("port"));
-                    ARSTLog.info("Pending main tunnel URL...");
-                    string tdFile = "/var/tmp/tdf/tunnel_url.txt";
+                    string tdFile = config1.read("tdFile");
+                    ARSTLog.info("Pending main tunnel URL with tunnel data file: " + tdFile);
                     if (File.Exists(tdFile)) mainUrl = File.ReadAllText(tdFile, Encoding.UTF8);
                     else mainUrl = "NO_TARGET_URL_ACTIVE";
                     serverUrl = config1.read("serverUrl");
+                    port = Convert.ToInt32(config1.read("port"));
                     aliveTimeSeconds = Convert.ToInt32(config1.read("aliveTimeSeconds"));
+                    sshModeEnabled = Convert.ToBoolean(config1.read("sshModeEnabled"));
                     sshModeAccessKey = config1.read("sshModeAccessKey");
 
-                    ARSTLog.addToLog($"========\nport={port}\nmainUrl={mainUrl}\nserveUrl={serverUrl}\naliveTimeSeconds={aliveTimeSeconds}\n========", false);
+                    ARSTLog.addToLog($"\n\n========\nport={port}\nmainUrl={mainUrl}\nserveUrl={serverUrl}\naliveTimeSeconds={aliveTimeSeconds}\nsshModeEnabled={sshModeEnabled}\n========\n\n", false);
                     ARSTLog.info("Initializing redis database connection...");
                     RedisClient.Init();
                     ARSTLog.info("Initializing complete!\n\n");
@@ -202,7 +203,6 @@ namespace protocolServer
                 server.Start(socket =>
                 {
                     socket.OnOpen = () => { ARSTLog.info($"New device connected. [client='{socket.ConnectionInfo.Id.ToString()}']"); };
-
                     socket.OnMessage = message => { handleMessage(socket, message); };
                     socket.OnClose = () => { RedisClient.RemoveDevice(socket); };
                 });
@@ -218,9 +218,9 @@ namespace protocolServer
 
         public static void socketStatus(string text, string code, IWebSocketConnection socketConnection)
         {
-            socketConnection.Send($"STATUS_{code}: {text}");
+            socketConnection.Send($"STATUS_{code}:{text}");
             if(code.Contains("INVALID")) ARSTLog.warn($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}: {text}");
-            else ARSTLog.info($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}: {text}");
+            else ARSTLog.info($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}:{text}");
         }
 
         static void handleMessage(IWebSocketConnection socketConnection, string message)
@@ -285,56 +285,59 @@ namespace protocolServer
                         if (sessionMode == "" || sessionMode == "SHORT_S") RedisClient.StartSession(socketConnection, (string)cmd["name"], (string)cmd["to"], (string)cmd["accessKey"], (string)cmd["payload"]);
                         else if (sessionMode == "SSH_S")
                         {
-                            string user = (string)cmd["name"];
-                            string accessKey = (string)cmd["accessKey"];
-                            string command = (string)cmd["payload"];
-
-                            ARSTLog.info($"Initiating SSH mode session... [socketConnection='{socketConnection.ConnectionInfo.Id}', user='{user}']");
-                            socketStatus($"Processing SSH mode request to user '{user}' ...", "OPERATION_EXEC", socketConnection);
-
-                            ARSTLog.info($"Verifying security key... [accessKey='{accessKey}', sshModeAccessKey='{sshModeAccessKey}']");
-                            if (accessKey != sshModeAccessKey)
+                            if (sshModeEnabled)
                             {
-                                socketStatus($"Invalid ssh mode access key('{accessKey}').", "ACCESS_DENIED", socketConnection);
-                                return;
+                                string user = (string)cmd["name"];
+                                string accessKey = (string)cmd["accessKey"];
+                                string command = (string)cmd["payload"];
+
+                                ARSTLog.info($"Initiating SSH mode session... [socketConnection='{socketConnection.ConnectionInfo.Id}', user='{user}']");
+                                socketStatus($"Processing SSH mode request to user '{user}' ...", "OPERATION_EXEC", socketConnection);
+
+                                ARSTLog.info($"Verifying security key... [accessKey='{accessKey}', sshModeAccessKey='{sshModeAccessKey}']");
+                                if (accessKey != sshModeAccessKey)
+                                {
+                                    socketStatus($"Invalid ssh mode access key('{accessKey}').", "ACCESS_DENIED", socketConnection);
+                                    return;
+                                }
+
+                                try
+                                {
+                                    socketStatus($"Processing command('{command}')...", "OPERATION_EXEC", socketConnection);
+
+                                    string prog = "", args = "";
+                                    string[] data = command.Split(' ');
+                                    prog = data[0];
+                                    ARSTLog.info($"Parsing command... [data[0]='{data[0]}', data.Length={data.Length}]");
+                                    if (data.Length > 1) args = command.Remove(0, prog.Length + 1);
+
+                                    ARSTLog.info($"Attached command data. [program='{prog}', args='{args}']");
+
+                                    Process process = new Process();
+                                    process.StartInfo.FileName = prog;
+                                    process.StartInfo.Arguments = args;
+                                    process.StartInfo.UseShellExecute = false;
+                                    process.StartInfo.StandardErrorEncoding = Encoding.ASCII;
+                                    process.StartInfo.RedirectStandardOutput = true;
+                                    process.StartInfo.RedirectStandardError = true;
+                                    ARSTLog.info($"Starting command... [program='{prog}', args='{args}']");
+                                    process.Start();
+
+                                    string output = process.StandardOutput.ReadToEnd();
+                                    process.WaitForExit();
+
+                                    int chunkSize = 4000;
+                                    string part = "";
+                                    for (int i = 0; i < output.Length; i += chunkSize) part = output.Substring(i, Math.Min(chunkSize, output.Length - i));
+
+                                    socketStatus($"Data from '{prog}': {part}", "OPERATION_SUCCESS", socketConnection);
+                                }
+                                catch (Exception ex)
+                                {
+                                    socketStatus(ex.Message, "INVALID_SSH_MODE_REMOTE_COMMAND", socketConnection);
+                                }
                             }
-
-                            try
-                            {
-                                socketStatus($"Processing command('{command}')...", "OPERATION_EXEC", socketConnection);
-
-                                string prog = "", args = "";
-
-                                string[] data = command.Split(' ');
-                                prog = data[0];
-                                ARSTLog.info($"Parsing command... [data[0]='{data[0]}', data.Length={data.Length}]");
-                                if (data.Length > 1) args = command.Remove(0, prog.Length + 1);
-
-                                ARSTLog.info($"Attached command data. [program='{prog}', args='{args}']");
-
-                                Process process = new Process();
-                                process.StartInfo.FileName = prog;
-                                process.StartInfo.Arguments = args;
-                                process.StartInfo.UseShellExecute = false;
-                                process.StartInfo.StandardErrorEncoding = Encoding.ASCII;
-                                process.StartInfo.RedirectStandardOutput = true;
-                                process.StartInfo.RedirectStandardError = true;
-                                ARSTLog.info($"Starting command... [program='{prog}', args='{args}']");
-                                process.Start();
-
-                                string output = process.StandardOutput.ReadToEnd();
-                                process.WaitForExit();
-
-                                int chunkSize = 4000;
-                                string part = "";
-                                for (int i = 0; i < output.Length; i += chunkSize) part = output.Substring(i, Math.Min(chunkSize, output.Length - i));
-
-                                socketStatus($"Data from '{prog}': {part}", "OPERATION_SUCCESS", socketConnection);
-                            }
-                            catch (Exception ex)
-                            {
-                                socketStatus(ex.Message, "INVALID_SSH_MODE_REMOTE_COMMAND", socketConnection);
-                            }
+                            else socketStatus("SSH mode disabled on target host!", "ACCESS_DENIED", socketConnection);
                         }
                         break;
                     case "CONN_STOP":
