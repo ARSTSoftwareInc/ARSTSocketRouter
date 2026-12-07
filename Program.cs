@@ -25,7 +25,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.4", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
+        static string ver = "0.2.5", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -46,7 +46,7 @@ namespace protocolServer
                     string argsStr = "";
                     for (int i = 0; i < args.Length; i++) argsStr += " " + args[i];
                     if(argsStr.StartsWith(" ")) argsStr = argsStr.Remove(0, 1);
-                    Console.WriteLine($"Target args: '{argsStr}'\n\n");
+                    Console.WriteLine($"Target args: {argsStr}\n\n");
 
                     switch(args[0])
                     {
@@ -109,13 +109,14 @@ namespace protocolServer
                             if (parameter == "-showAll")
                             {
                                 Console.WriteLine("Showing all current configuration data...");
-                                Console.WriteLine($"\n***\n {File.ReadAllText(confPath, Encoding.UTF8)} \n***\n");
+                                Console.WriteLine($"\n---\n{File.ReadAllText(confPath, Encoding.UTF8)}\n---\n");
                             }
                             else
                             {
                                 string data = args[2];
                                 Console.WriteLine($"Data to reconfiguring entered. [parameter='{parameter}', data='{data}']");
                                 Console.WriteLine($"Appling... [confPath='{confPath}']");
+                                if (!rootCheck()) throw new Exception("To access to the config process must be runed in root!");
                                 config1.write(parameter, data, confPath);
                                 Console.WriteLine("Reconfiguring done.\n");
                                 if (isYN("Restart server?")) restartHost();
@@ -387,15 +388,16 @@ namespace protocolServer
         {
             if (isCritic)
             {
+                Console.ForegroundColor = ConsoleColor.Red;
                 if (isNoBoot)
                 { 
-                    Console.ForegroundColor = ConsoleColor.Red;
                     Console.WriteLine($"Internal critic error::{errCode}: {errText}");
                     Console.ForegroundColor = ConsoleColor.White;
                 }
                 else
                 {
                     ARSTLog.error($"Internal critic error::{errCode}: {errText}");
+                    Console.ForegroundColor = ConsoleColor.White;
                     ARSTLog.warn("Server process criticaly shutdowned.");
                 }
 
