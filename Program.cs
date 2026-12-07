@@ -25,7 +25,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.4_preI1", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
+        static string ver = "0.2.4_preI2", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -43,7 +43,10 @@ namespace protocolServer
                 if (args.Length == 0) Console.WriteLine("\n*** command line arguments list empty ***\n");
                 else
                 {
-                    Console.WriteLine($"Target args: '{args.ToString()}'\n\n");
+                    string argsStr = "";
+                    for (int i = 0; i < args.Length; i++) argsStr += " " + args[i];
+                    Console.WriteLine($"Target args: '{argsStr}'\n\n");
+
                     switch(args[0])
                     {
                         case "help":
@@ -99,7 +102,7 @@ namespace protocolServer
                         case "reconf":
                             isNoBoot = true;
                             Console.WriteLine("*** Reconfiguration mode started ***\n");
-                            string parameter = args[1], data = args[2];
+                            string parameter = args[1];
 
                             if(parameter == "") throw new Exception("Parameter not entered.");
                             if (parameter == "-showAll")
@@ -109,6 +112,7 @@ namespace protocolServer
                             }
                             else
                             {
+                                string data = args[2];
                                 Console.WriteLine($"Data to reconfiguring entered. [parameter='{parameter}', data='{data}']");
                                 Console.WriteLine($"Appling... [confPath='{confPath}']");
                                 config1.write(parameter, data, confPath);
