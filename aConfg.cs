@@ -1,4 +1,4 @@
-﻿// ARSTConfig ver 4.3
+﻿// ARSTConfig ver 4.4
 
 using System;
 using System.Collections.Generic;
@@ -82,10 +82,9 @@ namespace ARSTLib
 
                     for (int i = 0; i < content.Length; i++)
                     {
-                        string target = content[i];
-                        if (target.Contains(cfgName + "="))
+                        if (content[i].Contains(cfgName + "="))
                         {
-                            content[i] = target.Replace(cfgName + "=", "") + data;
+                            content[i] = cfgName + "=" + data;
                             break;
                         }
                     }
