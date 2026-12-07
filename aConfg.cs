@@ -1,4 +1,4 @@
-﻿// ARSTConfig ver 4.2_pre
+﻿// ARSTConfig ver 4.2
 
 using System;
 using System.Collections.Generic;

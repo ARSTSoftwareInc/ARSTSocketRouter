@@ -25,7 +25,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.3_pre", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
+        static string ver = "0.2.4_preI1", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -43,14 +43,14 @@ namespace protocolServer
                 if (args.Length == 0) Console.WriteLine("\n*** command line arguments list empty ***\n");
                 else
                 {
-                    Console.WriteLine($"Target args: '{args[0]}'\n\n");
+                    Console.WriteLine($"Target args: '{args.ToString()}'\n\n");
                     switch(args[0])
                     {
-                        case "-help":
+                        case "help":
                             isNoBoot = true;
-                            Console.WriteLine("Command line help.\n\n-help - write help command line list;\n-reconf - open NANO to redacting the config file;\n-rstart - restarting main server host;\n-log - write log in to console.");
+                            Console.WriteLine("Command line help.\n\nhelp - write help command line list;\nreconf - selection reconfiguring:\n-showAll - showing all configuration;\nrstart - restarting main server host;\nlog - write log in to console.");
                             break;
-                        case "-log":
+                        case "log":
                             isNoBoot = true;
                             string log = logDir + "log.txt";
                             string log_err = logDir + "log_err.txt";
@@ -91,22 +91,36 @@ namespace protocolServer
                                 }
                             }
                             else Console.WriteLine("Error log not founded.");
-                            Console.WriteLine("Done.");
                             break;
-                        case "-rstart":
+                        case "rstart":
                             isNoBoot = true;
                             restartHost();
                             break;
-                        case "-reconf":
+                        case "reconf":
                             isNoBoot = true;
-                            Console.WriteLine($"Opening NANO to reconfig main configuration... [confPath='{confPath}']");
-                            Process.Start("sudo", "nano " + confPath);
-                            Console.WriteLine("Reconfiguring done.");
-                            if (isYN("Restart server?")) restartHost();
-                            else Console.WriteLine("Operation canceled: done.");
+                            Console.WriteLine("*** Reconfiguration mode started ***\n");
+                            string parameter = args[1], data = args[2];
+
+                            if(parameter == "") throw new Exception("Parameter not entered.");
+                            if (parameter == "-showAll")
+                            {
+                                Console.WriteLine("Showing all current configuration data...");
+                                Console.WriteLine($"\n***\n {File.ReadAllText(confPath, Encoding.UTF8)} \n***\n");
+                            }
+                            else
+                            {
+                                Console.WriteLine($"Data to reconfiguring entered. [parameter='{parameter}', data='{data}']");
+                                Console.WriteLine($"Appling... [confPath='{confPath}']");
+                                config1.write(parameter, data, confPath);
+                                Console.WriteLine("Reconfiguring done.\n");
+                                if (isYN("Restart server?")) restartHost();
+                                else Console.WriteLine("Restart canceled.");
+                            }
                             break;
                         default: throw new Exception("Invalid argument!(Type '-help' for helping about commands)");
                     }
+
+                    Console.WriteLine("\nOperation done.");
                 }
 
                 if(!isNoBoot)
@@ -173,7 +187,6 @@ namespace protocolServer
             {
                 Console.WriteLine("Initiating host restart...");
                 Process.Start("sudo", "systemctl restart pserver");
-                Console.WriteLine("Done.");
             }
             catch(Exception ex)
             {
@@ -355,7 +368,7 @@ namespace protocolServer
                         socketStatus($"{aliveTimeSeconds}", "YOU_CONNECTED", socketConnection);
                         break;
                     default:
-                        socketStatus($"Target type not exists on system handler('{type}':{type.Length}).", "INVALID_MODE_TYPE", socketConnection);
+                        socketStatus($"Target type not exists on system resolver('{type}':{type.Length}).", "INVALID_MODE_TYPE", socketConnection);
                         break;
                 }
             }
@@ -369,10 +382,17 @@ namespace protocolServer
         {
             if (isCritic)
             {
-                Console.ForegroundColor = ConsoleColor.Red;
-                ARSTLog.error($"Internal critic error::{errCode}: {errText}");
-                Console.ForegroundColor = ConsoleColor.White;
-                ARSTLog.warn("Server process criticaly shutdowned.");
+                if (isNoBoot)
+                { 
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine($"Internal critic error::{errCode}: {errText}");
+                    Console.ForegroundColor = ConsoleColor.White;
+                }
+                else
+                {
+                    ARSTLog.error($"Internal critic error::{errCode}: {errText}");
+                    ARSTLog.warn("Server process criticaly shutdowned.");
+                }
 
                 Environment.Exit(1);
             }
