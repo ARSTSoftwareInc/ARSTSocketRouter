@@ -1,4 +1,4 @@
-﻿// ARSTConfig ver 4.2
+﻿// ARSTConfig ver 4.3
 
 using System;
 using System.Collections.Generic;
@@ -77,7 +77,7 @@ namespace ARSTLib
                 if (cfgPath == "") cfgPath = path;
                 if (data != "")
                 {
-                    string res = read(cfgPath, cfgName);
+                    string res = read(cfgName, cfgPath);
                     string[] content = File.ReadAllLines(cfgPath, Encoding.UTF8);
 
                     for (int i = 0; i < content.Length; i++)

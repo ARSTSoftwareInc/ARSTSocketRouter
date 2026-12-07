@@ -25,7 +25,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.4_preI2", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
+        static string ver = "0.2.4_preI3", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -45,6 +45,7 @@ namespace protocolServer
                 {
                     string argsStr = "";
                     for (int i = 0; i < args.Length; i++) argsStr += " " + args[i];
+                    if(argsStr.StartsWith(" ")) argsStr = argsStr.Substring(1);
                     Console.WriteLine($"Target args: '{argsStr}'\n\n");
 
                     switch(args[0])
