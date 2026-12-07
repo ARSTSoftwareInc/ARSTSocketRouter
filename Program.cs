@@ -116,7 +116,7 @@ namespace protocolServer
                                 string data = args[2];
                                 Console.WriteLine($"Data to reconfiguring entered. [parameter='{parameter}', data='{data}']");
                                 Console.WriteLine($"Appling... [confPath='{confPath}']");
-                                if (!rootCheck()) throw new Exception("To access to the config process must be runed in root!");
+                                if (!rootCheck()) throw new Exception("To access to the config process must be runned in root!");
                                 config1.write(parameter, data, confPath);
                                 Console.WriteLine("Reconfiguring done.\n");
                                 if (isYN("Restart server?")) restartHost();
@@ -148,7 +148,7 @@ namespace protocolServer
                     config1.init(confPath);
                     ARSTLog.info("Configuration initialized!");
                     ARSTLog.info("Checking for root permission...\n");
-                    if (!rootCheck()) throw new Exception("Server process must be runed in root!");
+                    if (!rootCheck()) throw new Exception("Server process must be runned in root!");
                 }
             }
             catch(Exception ex) 
