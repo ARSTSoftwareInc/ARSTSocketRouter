@@ -45,7 +45,7 @@ namespace protocolServer
                 {
                     string argsStr = "";
                     for (int i = 0; i < args.Length; i++) argsStr += " " + args[i];
-                    if(argsStr.StartsWith(" ")) argsStr = argsStr.Substring(1);
+                    if(argsStr.StartsWith(" ")) argsStr = argsStr.Remove(0, 1);
                     Console.WriteLine($"Target args: '{argsStr}'\n\n");
 
                     switch(args[0])
