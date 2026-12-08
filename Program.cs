@@ -23,7 +23,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.3.0", mainUrl = "", serverUrl = "", sshModeAccessKey = "", bannedCommandsForSSHMode = "sudo;shutdown;reboot;stop";
+        static string ver = "0.3.1", mainUrl = "", serverUrl = "", sshModeAccessKey = "", bannedCommandsForSSHMode = "sudo;shutdown;reboot;stop";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -308,18 +308,20 @@ namespace protocolServer
         public static void socketStatus(string text, string code, IWebSocketConnection socketConnection)
         {
             socketConnection.Send($"STATUS_{code}:{text}");
-            if(code.Contains("INVALID")) ARSTLog.warn($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}: {text}");
+            if(code.Contains("INVALID") || code.Contains("DENIED")) ARSTLog.warn($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}: {text}");
             else ARSTLog.info($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}:{text}");
         }
 
         static bool checkForBanned(string command)
         {
-            string[] bannedArray = bannedCommandsForSSHMode.Split(':');
+            string[] bannedArray = bannedCommandsForSSHMode.Split(';');
             for(int i = 0; i < bannedArray.Length; i++)
             {
+                ARSTLog.info($"Checking for banned({command}): " + bannedArray[i]);
                 if (command == bannedArray[i]) return true;
             }
 
+            ARSTLog.info("No banned detected.");
             return false;
         }
 
