@@ -317,11 +317,9 @@ namespace protocolServer
             string[] bannedArray = bannedCommandsForSSHMode.Split(';');
             for(int i = 0; i < bannedArray.Length; i++)
             {
-                ARSTLog.info($"Checking for banned({command}): " + bannedArray[i]);
                 if (command == bannedArray[i]) return true;
             }
 
-            ARSTLog.info("No banned detected.");
             return false;
         }
 
