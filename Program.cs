@@ -317,9 +317,15 @@ namespace protocolServer
             string[] bannedArray = bannedCommandsForSSHMode.Split(';');
             for(int i = 0; i < bannedArray.Length; i++)
             {
-                if (command == bannedArray[i]) return true;
+                Console.WriteLine($"Check for banned command({command}): {bannedArray[i]}");
+                if (command.Contains(bannedArray[i]))
+                {
+                    Console.WriteLine("Banned detected: " + bannedArray[i]);
+                    return true;
+                }
             }
 
+            Console.WriteLine("No banned detected.");
             return false;
         }
 
