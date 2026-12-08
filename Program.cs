@@ -9,23 +9,21 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using System.Runtime.Remoting.Messaging;
+using System.Security.Permissions;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web.UI.WebControls;
 
 namespace protocolServer
 {
     internal class Program
-    {
-        [DllImport("libc")]
-        static extern uint geteuid();
-        
+    {   
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.6", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
+        static string ver = "0.2.8", mainUrl = "", serverUrl = "", sshModeAccessKey = "", bannedCommandsForSSHMode = "sudo;shutdown;reboot;stop";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -43,16 +41,14 @@ namespace protocolServer
                 if (args.Length == 0) Console.WriteLine("\n*** command line arguments list empty ***\n");
                 else
                 {
-                    string argsStr = "";
-                    for (int i = 0; i < args.Length; i++) argsStr += " " + args[i];
-                    if(argsStr.StartsWith(" ")) argsStr = argsStr.Remove(0, 1);
+                    string argsStr = arrayToLine(args, " ");
                     Console.WriteLine($"Target args: {argsStr}\n\n");
 
                     switch(args[0])
                     {
                         case "help":
                             isNoBoot = true;
-                            Console.WriteLine("Command line help.\n\nhelp - write help command line list;\nreconf - selection reconfiguring:\n-showAll - showing all configuration;\nrstart - restarting main server host;\nlog - write log in to console.");
+                            Console.WriteLine("Command line help.\n\nhelp - write help command line list;\nstop - shutdown host and service;\nreconf - selection reconfiguring:\n-showAll - showing all configuration;\nrstart - restarting main server host;\nlog - write log in to console.");
                             break;
                         case "log":
                             isNoBoot = true;
@@ -78,12 +74,12 @@ namespace protocolServer
                                 string[] errLogDataArray = File.ReadAllLines(log_err, Encoding.UTF8);
                                 Console.WriteLine("Writing error log...");
                                 Console.WriteLine($"\n~~~\n\n");
-                                for (int i = 0; i < logDataArray.Length; i++)
+                                for (int i = 0; i < errLogDataArray.Length; i++)
                                 {
-                                    if (logDataArray[i].Contains("WARNING")) Console.ForegroundColor = ConsoleColor.Yellow;
-                                    else if (logDataArray[i].Contains("ERROR")) Console.ForegroundColor = ConsoleColor.Red;
+                                    if (errLogDataArray[i].Contains("WARNING")) Console.ForegroundColor = ConsoleColor.Yellow;
+                                    else if (errLogDataArray[i].Contains("ERROR")) Console.ForegroundColor = ConsoleColor.Red;
 
-                                    Console.WriteLine(logDataArray[i]);
+                                    Console.WriteLine(errLogDataArray[i]);
                                     Console.ForegroundColor = ConsoleColor.White;
                                 }
                                 Console.WriteLine("\n~~~\n");
@@ -99,6 +95,10 @@ namespace protocolServer
                         case "rstart":
                             isNoBoot = true;
                             restartHost();
+                            break;
+                        case "stop":
+                            isNoBoot = true;
+                            stopHost();
                             break;
                         case "reconf":
                             isNoBoot = true;
@@ -147,11 +147,7 @@ namespace protocolServer
                     ARSTLog.info($"Configuration system initializing... [confPath='{confPath}']");
                     config1.init(confPath);
                     ARSTLog.info("Configuration initialized!");
-                    int pid = Process.GetCurrentProcess().Id;
-                    string uid = GetProcessUid(pid);
-                    string userName = GetUserNameByUid(uid);
                     if (!rootCheck()) throw new Exception("Server process must be runned in root!");
-                    else ARSTLog.info($"Process started at user(pid:{pid},uid:{uid}): {userName}");
                 }
             }
             catch(Exception ex) 
@@ -173,11 +169,14 @@ namespace protocolServer
                         if (File.Exists(tdFile)) mainUrl = File.ReadAllText(tdFile, Encoding.UTF8);
                         else mainUrl = "NO_TARGET_URL_ACTIVE";
                     }
-                    catch(Exception ex)
+                    catch(Exception ex1)
                     {
                         ARSTLog.warn("Tunnel disabled: tdFile path not exists.");
                         mainUrl = "NO_TARGET_URL_ACTIVE";
                     }
+
+                    try { bannedCommandsForSSHMode = config1.read("bannedCommandsForSSHMode"); }
+                    catch(Exception ex1) { ARSTLog.warn("Banned commands string exception: " + ex1.Message); }
 
                     serverUrl = config1.read("serverUrl");
                     port = Convert.ToInt32(config1.read("port"));
@@ -186,6 +185,8 @@ namespace protocolServer
                     sshModeAccessKey = config1.read("sshModeAccessKey");
 
                     ARSTLog.addToLog($"\n\n========\nport={port}\nmainUrl={mainUrl}\nserveUrl={serverUrl}\naliveTimeSeconds={aliveTimeSeconds}\nsshModeEnabled={sshModeEnabled}\n========\n\n", false);
+                    
+                    ARSTLog.addToLog($"--- Banned for SSH mode ---\n{arrayToLine(bannedCommandsForSSHMode.Split(';'), "\n")}\n---------------------------\n");
                     ARSTLog.info("Initializing redis database connection...");
                     RedisClient.Init();
                     ARSTLog.info("Initializing complete!\n\n");
@@ -198,6 +199,57 @@ namespace protocolServer
                 }
             }
             else Environment.Exit(0);
+        }
+
+        static string arrayToLine(string[] array, string separator)
+        {
+            string str = "";
+            for (int i = 0; i < array.Length; i++) str += separator + array[i];
+            if (str.StartsWith(separator)) str = str.Remove(0, 1);
+            return str;
+        }
+
+        static void restartHost()
+        {
+            try
+            {
+                Console.WriteLine("Initiated host restart...");
+                Process.Start("sudo", "systemctl restart pserver");
+            }
+            catch(Exception ex)
+            {
+                throw new Exception("Restart protocol server host process failed: " + ex.Message);
+            }
+        }
+
+        static void stopHost()
+        {
+            try
+            {
+                Console.WriteLine("Initiated host stop...");
+                Process.Start("sudo", "systemctl stop pserver");
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Restart protocol server host process failed: " + ex.Message);
+            }
+        }
+
+        static bool isYN(string text)
+        {
+            Console.WriteLine($"\n{text} [y/n] ");
+            if (Console.ReadLine() == "y") return true;
+            return false;
+        }
+
+        static bool rootCheck()
+        {
+            ARSTLog.info("Verifying target permission...");
+            int pid = Process.GetCurrentProcess().Id;
+            string uid = GetProcessUid(pid);
+            string userName = GetUserNameByUid(uid);
+            ARSTLog.info($"Process started at user(pid:{pid},uid:{uid}): {userName}");
+            return Convert.ToInt32(uid) == 0;
         }
 
         static string GetProcessUid(int pid)
@@ -225,32 +277,6 @@ namespace protocolServer
             }
 
             return uid;
-        }
-
-        static void restartHost()
-        {
-            try
-            {
-                Console.WriteLine("Initiating host restart...");
-                Process.Start("sudo", "systemctl restart pserver");
-            }
-            catch(Exception ex)
-            {
-                throw new Exception("Restart protocol server host process failed: " + ex.Message);
-            }
-        }
-
-        static bool isYN(string text)
-        {
-            Console.WriteLine($"\n{text} [y/n] ");
-            if (Console.ReadLine() == "y") return true;
-            return false;
-        }
-
-        static bool rootCheck()
-        {
-            ARSTLog.info("Checking for root permission...");
-            return geteuid() == 0;
         }
 
         static void start()
@@ -281,6 +307,17 @@ namespace protocolServer
             socketConnection.Send($"STATUS_{code}:{text}");
             if(code.Contains("INVALID")) ARSTLog.warn($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}: {text}");
             else ARSTLog.info($"Socket status for connection '{socketConnection.ConnectionInfo.Id.ToString()}' --- STATUS_{code}:{text}");
+        }
+
+        static bool checkForBanned(string command)
+        {
+            string[] bannedArray = bannedCommandsForSSHMode.Split(':');
+            for(int i = 0; i < bannedArray.Length; i++)
+            {
+                if (command == bannedArray[i]) return true;
+            }
+
+            return false;
         }
 
         static void handleMessage(IWebSocketConnection socketConnection, string message)
@@ -365,6 +402,12 @@ namespace protocolServer
                                 {
                                     socketStatus($"Processing command('{command}')...", "OPERATION_EXEC", socketConnection);
 
+                                    if (checkForBanned(command))
+                                    {
+                                        socketStatus($"Unsafe command!", "ACCESS_DENIED", socketConnection);
+                                        return;
+                                    }
+
                                     string prog = "", args = "";
                                     string[] data = command.Split(' ');
                                     prog = data[0];
@@ -442,6 +485,7 @@ namespace protocolServer
                     ARSTLog.warn("Server process criticaly shutdowned.");
                 }
 
+                stopHost();
                 Environment.Exit(1);
             }
             else ARSTLog.warn($"Exception::{errCode}: {errText}");

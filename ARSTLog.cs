@@ -60,6 +60,7 @@ namespace ARSTLib
 
         public void error(string text)
         {
+            addToLog("Error attached!");
             lastCode = 2;
             addToLog("ERROR: " + text);
         }
