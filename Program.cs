@@ -25,7 +25,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.5", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
+        static string ver = "0.2.6", mainUrl = "", serverUrl = "", sshModeAccessKey = "";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -77,7 +77,7 @@ namespace protocolServer
                             {
                                 string[] errLogDataArray = File.ReadAllLines(log_err, Encoding.UTF8);
                                 Console.WriteLine("Writing error log...");
-                                Console.WriteLine($"\n***\n\n");
+                                Console.WriteLine($"\n~~~\n\n");
                                 for (int i = 0; i < logDataArray.Length; i++)
                                 {
                                     if (logDataArray[i].Contains("WARNING")) Console.ForegroundColor = ConsoleColor.Yellow;
@@ -86,7 +86,7 @@ namespace protocolServer
                                     Console.WriteLine(logDataArray[i]);
                                     Console.ForegroundColor = ConsoleColor.White;
                                 }
-                                Console.WriteLine("\n***\n");
+                                Console.WriteLine("\n~~~\n");
 
                                 if (isYN("Delete error log?"))
                                 {
@@ -118,12 +118,12 @@ namespace protocolServer
                                 Console.WriteLine($"Appling... [confPath='{confPath}']");
                                 if (!rootCheck()) throw new Exception("To access to the config process must be runned in root!");
                                 config1.write(parameter, data, confPath);
-                                Console.WriteLine("Reconfiguring done.\n");
+                                Console.WriteLine("Reconfiguring done.");
                                 if (isYN("Restart server?")) restartHost();
                                 else Console.WriteLine("Restart canceled.");
                             }
                             break;
-                        default: throw new Exception("Invalid argument!(Type '-help' for helping about commands)");
+                        default: throw new Exception("Invalid argument!(Type 'help' for helping about commands)");
                     }
 
                     Console.WriteLine("\nOperation done.");
@@ -147,8 +147,11 @@ namespace protocolServer
                     ARSTLog.info($"Configuration system initializing... [confPath='{confPath}']");
                     config1.init(confPath);
                     ARSTLog.info("Configuration initialized!");
-                    ARSTLog.info("Checking for root permission...\n");
+                    int pid = Process.GetCurrentProcess().Id;
+                    string uid = GetProcessUid(pid);
+                    string userName = GetUserNameByUid(uid);
                     if (!rootCheck()) throw new Exception("Server process must be runned in root!");
+                    else ARSTLog.info($"Process started at user(pid:{pid},uid:{uid}): {userName}");
                 }
             }
             catch(Exception ex) 
@@ -162,10 +165,20 @@ namespace protocolServer
                 {
                     ARSTLog.info("System initializing...");
                     ARSTLog.info("Attaching config...");
-                    string tdFile = config1.read("tdFile");
-                    ARSTLog.info("Pending main tunnel URL with tunnel data file: " + tdFile);
-                    if (File.Exists(tdFile)) mainUrl = File.ReadAllText(tdFile, Encoding.UTF8);
-                    else mainUrl = "NO_TARGET_URL_ACTIVE";
+                    
+                    try
+                    {
+                        string tdFile = config1.read("tdFile");
+                        ARSTLog.info("Pending main tunnel URL with tunnel data file: " + tdFile);
+                        if (File.Exists(tdFile)) mainUrl = File.ReadAllText(tdFile, Encoding.UTF8);
+                        else mainUrl = "NO_TARGET_URL_ACTIVE";
+                    }
+                    catch(Exception ex)
+                    {
+                        ARSTLog.warn("Tunnel disabled: tdFile path not exists.");
+                        mainUrl = "NO_TARGET_URL_ACTIVE";
+                    }
+
                     serverUrl = config1.read("serverUrl");
                     port = Convert.ToInt32(config1.read("port"));
                     aliveTimeSeconds = Convert.ToInt32(config1.read("aliveTimeSeconds"));
@@ -185,6 +198,33 @@ namespace protocolServer
                 }
             }
             else Environment.Exit(0);
+        }
+
+        static string GetProcessUid(int pid)
+        {
+            string statusPath = $"/proc/{pid}/status";
+            foreach (string line in File.ReadLines(statusPath))
+            {
+                if (line.StartsWith("Uid:"))
+                {
+                    var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 2) return parts[1]; // real UID
+                }
+            }
+
+            return null;
+        }
+
+        static string GetUserNameByUid(string uid)
+        {
+            if (string.IsNullOrEmpty(uid) || !File.Exists("/etc/passwd")) return uid;
+            foreach (string line in File.ReadLines("/etc/passwd"))
+            {
+                var fields = line.Split(':');
+                if (fields.Length >= 3 && fields[2] == uid) return fields[0];
+            }
+
+            return uid;
         }
 
         static void restartHost()
@@ -209,6 +249,7 @@ namespace protocolServer
 
         static bool rootCheck()
         {
+            ARSTLog.info("Checking for root permission...");
             return geteuid() == 0;
         }
 
