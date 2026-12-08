@@ -23,7 +23,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.2.8", mainUrl = "", serverUrl = "", sshModeAccessKey = "", bannedCommandsForSSHMode = "sudo;shutdown;reboot;stop";
+        static string ver = "0.3.0", mainUrl = "", serverUrl = "", sshModeAccessKey = "", bannedCommandsForSSHMode = "sudo;shutdown;reboot;stop";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -86,6 +86,7 @@ namespace protocolServer
 
                                 if (isYN("Delete error log?"))
                                 {
+                                    if (!rootCheck()) throw new Exception("To execute this operation required root permission!");
                                     Console.WriteLine("Deleting error log...");
                                     File.Delete(log_err);
                                 }
@@ -94,10 +95,12 @@ namespace protocolServer
                             break;
                         case "rstart":
                             isNoBoot = true;
+                            if (!rootCheck()) throw new Exception("To execute this operation required root permission!");
                             restartHost();
                             break;
                         case "stop":
                             isNoBoot = true;
+                            if (!rootCheck()) throw new Exception("To execute this operation required root permission!");
                             stopHost();
                             break;
                         case "reconf":
@@ -116,7 +119,7 @@ namespace protocolServer
                                 string data = args[2];
                                 Console.WriteLine($"Data to reconfiguring entered. [parameter='{parameter}', data='{data}']");
                                 Console.WriteLine($"Appling... [confPath='{confPath}']");
-                                if (!rootCheck()) throw new Exception("To access to the config process must be runned in root!");
+                                if (!rootCheck()) throw new Exception("To execute this operation required root permission!");
                                 config1.write(parameter, data, confPath);
                                 Console.WriteLine("Reconfiguring done.");
                                 if (isYN("Restart server?")) restartHost();
@@ -214,7 +217,7 @@ namespace protocolServer
             try
             {
                 Console.WriteLine("Initiated host restart...");
-                Process.Start("sudo", "systemctl restart pserver");
+                Process.Start("systemctl", "restart pserver");
             }
             catch(Exception ex)
             {
@@ -227,7 +230,7 @@ namespace protocolServer
             try
             {
                 Console.WriteLine("Initiated host stop...");
-                Process.Start("sudo", "systemctl stop pserver");
+                Process.Start("systemctl", "stop pserver");
             }
             catch (Exception ex)
             {
