@@ -486,9 +486,9 @@ namespace protocolServer
                     ARSTLog.error($"Internal critic error::{errCode}: {errText}");
                     Console.ForegroundColor = ConsoleColor.White;
                     ARSTLog.warn("Server process criticaly shutdowned.");
+                    stopHost();
                 }
 
-                stopHost();
                 Environment.Exit(1);
             }
             else ARSTLog.warn($"Exception::{errCode}: {errText}");
