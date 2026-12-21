@@ -37,7 +37,5 @@ D:\VISUAL STUDIO\проекты\protocolServer\obj\Debug\protocol.7211E5DE.Up2Da
 D:\VISUAL STUDIO\проекты\protocolServer\bin\Debug\Fleck.dll
 D:\VISUAL STUDIO\проекты\protocolServer\bin\Debug\Newtonsoft.Json.dll
 D:\VISUAL STUDIO\проекты\protocolServer\bin\Debug\System.Text.Encodings.Web.dll
-D:\VISUAL STUDIO\проекты\protocolServer\bin\Debug\System.Text.Json.dll
 D:\VISUAL STUDIO\проекты\protocolServer\bin\Debug\Newtonsoft.Json.xml
 D:\VISUAL STUDIO\проекты\protocolServer\bin\Debug\System.Text.Encodings.Web.xml
-D:\VISUAL STUDIO\проекты\protocolServer\bin\Debug\System.Text.Json.xml

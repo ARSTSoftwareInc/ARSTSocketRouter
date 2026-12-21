@@ -23,7 +23,7 @@ namespace protocolServer
         public static ARSTLogAPI ARSTLog = new ARSTLogAPI();
         public static aConfg config1 = new aConfg();
 
-        static string ver = "0.3.1", mainUrl = "", serverUrl = "", sshModeAccessKey = "", bannedCommandsForSSHMode = "sudo;shutdown;reboot;stop";
+        static string ver = "0.3.2", mainUrl = "", serverUrl = "", sshModeAccessKey = "", bannedCommandsForSSHMode = "sudo;disable;shutdown;reboot;stop;rstart;shut";
         public static int port = 0, aliveTimeSeconds = 0;
         static bool isNoBoot = false, sshModeEnabled = true;
 
@@ -48,7 +48,7 @@ namespace protocolServer
                     {
                         case "help":
                             isNoBoot = true;
-                            Console.WriteLine("Command line help.\n\nhelp - write help command line list;\nstop - shutdown host and service;\nreconf - selection reconfiguring:\n-showAll - showing all configuration;\nrstart - restarting main server host;\nlog - write log in to console.");
+                            Console.WriteLine("Command line help.\n\nhelp - write help command line list;\nstop - shutdown host and service;\nreconf - selection reconfiguring:\n--showAll - showing all configuration;\nrstart - restarting main server host;\nlog - write log in to console.");
                             break;
                         case "log":
                             isNoBoot = true;
@@ -106,13 +106,23 @@ namespace protocolServer
                         case "reconf":
                             isNoBoot = true;
                             Console.WriteLine("*** Reconfiguration mode started ***\n");
-                            string parameter = args[1];
+                            string parameter = "";
 
-                            if(parameter == "") throw new Exception("Parameter not entered.");
-                            if (parameter == "-showAll")
+                            try 
+                            { 
+                                parameter = args[1];
+                                if (parameter == "") throw new Exception();
+                            } 
+                            catch(Exception) { throw new Exception("No parameter entered."); }
+
+                            if (parameter.Contains("--"))
                             {
-                                Console.WriteLine("Showing all current configuration data...");
-                                Console.WriteLine($"\n---\n{File.ReadAllText(confPath, Encoding.UTF8)}\n---\n");
+                                if (parameter == "--showAll")
+                                {
+                                    Console.WriteLine("Showing all current configuration data...");
+                                    Console.WriteLine($"\n---\n{File.ReadAllText(confPath, Encoding.UTF8)}\n---\n");
+                                }
+                                else throw new Exception("Invalid reconfiguring parameter: " + parameter);
                             }
                             else
                             {
@@ -172,7 +182,7 @@ namespace protocolServer
                         if (File.Exists(tdFile)) mainUrl = File.ReadAllText(tdFile, Encoding.UTF8);
                         else mainUrl = "NO_TARGET_URL_ACTIVE";
                     }
-                    catch(Exception ex1)
+                    catch(Exception)
                     {
                         ARSTLog.warn("Tunnel disabled: tdFile path not exists.");
                         mainUrl = "NO_TARGET_URL_ACTIVE";
@@ -482,18 +492,8 @@ namespace protocolServer
             if (isCritic)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
-                if (isNoBoot)
-                { 
-                    Console.WriteLine($"Internal critic error::{errCode}: {errText}");
-                    Console.ForegroundColor = ConsoleColor.White;
-                }
-                else
-                {
-                    ARSTLog.error($"Internal critic error::{errCode}: {errText}");
-                    Console.ForegroundColor = ConsoleColor.White;
-                    ARSTLog.warn("Server process criticaly shutdowned.");
-                    stopHost();
-                }
+                ARSTLog.error($"Internal critic error::{errCode}: {errText}");
+                ARSTLog.warn("Server process criticaly shutdowned.");
 
                 Environment.Exit(1);
             }
