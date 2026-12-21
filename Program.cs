@@ -492,8 +492,17 @@ namespace protocolServer
             if (isCritic)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
-                ARSTLog.error($"Internal critic error::{errCode}: {errText}");
-                ARSTLog.warn("Server process criticaly shutdowned.");
+                if(isNoBoot)
+                {
+                    Console.WriteLine($"Internal critic error::{errCode}: {errText}");
+                    Console.ForegroundColor = ConsoleColor.White;
+                }
+                else
+                {
+                    ARSTLog.error($"Internal critic error::{errCode}: {errText}");
+                    Console.ForegroundColor = ConsoleColor.White;
+                    ARSTLog.warn("Server process criticaly shutdowned.");
+                }
 
                 Environment.Exit(1);
             }
